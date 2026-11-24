@@ -3780,4 +3780,12 @@ external class Bytes extends Any {
 
   /// Converts these bytes into a [List].
   external function toList(): List<UInt8>
+
+  external function map(transform: (UInt8) -> UInt8): Bytes
+
+  external function mapIndexed(transform: (Int, UInt8) -> UInt8): Bytes
+
+  external function set(index: Int, value: UInt8): Bytes
 }
+
+external const function reduce<State>(initial: State, operator: (State) -> Pair<State, Boolean>): State

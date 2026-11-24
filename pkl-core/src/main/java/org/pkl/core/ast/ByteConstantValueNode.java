@@ -27,6 +27,8 @@ public class ByteConstantValueNode extends ExpressionNode implements ConstantNod
 
   @Override
   public Long getValue() {
+    // technically wrong (should use Byte.toUnsignedLong()) but doesn't matter
+    // this is only callable by BytesLiteralNode which calls Long.byteValue() and reverses this
     return (long) value;
   }
 

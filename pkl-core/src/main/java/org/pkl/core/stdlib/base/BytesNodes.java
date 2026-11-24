@@ -1,5 +1,5 @@
 /*
- * Copyright © 2025 Apple Inc. and the Pkl project authors. All rights reserved.
+ * Copyright © 2025-2026 Apple Inc. and the Pkl project authors. All rights reserved.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,15 +18,21 @@ package org.pkl.core.stdlib.base;
 import com.oracle.truffle.api.CompilerDirectives;
 import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import com.oracle.truffle.api.dsl.Specialization;
+import com.oracle.truffle.api.nodes.LoopNode;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.Charset;
+import org.pkl.core.ast.lambda.ApplyVmFunction1Node;
+import org.pkl.core.ast.lambda.ApplyVmFunction2Node;
+import org.pkl.core.ast.lambda.ApplyVmFunction2NodeGen;
 import org.pkl.core.runtime.VmBytes;
 import org.pkl.core.runtime.VmDataSize;
+import org.pkl.core.runtime.VmFunction;
 import org.pkl.core.runtime.VmList;
 import org.pkl.core.runtime.VmNull;
 import org.pkl.core.stdlib.ExternalMethod0Node;
 import org.pkl.core.stdlib.ExternalMethod1Node;
+import org.pkl.core.stdlib.ExternalMethod2Node;
 import org.pkl.core.stdlib.ExternalPropertyNode;
 import org.pkl.core.util.ByteArrayUtils;
 
@@ -122,6 +128,52 @@ public final class BytesNodes {
         CompilerDirectives.transferToInterpreter();
         throw exceptionBuilder().evalError("characterCodingException", charset).build();
       }
+    }
+  }
+
+  public abstract static class map extends ExternalMethod1Node {
+    @Child private ApplyVmFunction1Node applyLambdaNode = ApplyVmFunction1Node.create();
+
+    @Specialization
+    protected VmBytes eval(VmBytes self, VmFunction function) {
+      return self.transform(
+          bytes -> {
+            for (var i = 0; i < bytes.length; i++) {
+              bytes[i] = (byte) applyLambdaNode.execute(function, Byte.toUnsignedLong(bytes[i]));
+            }
+            LoopNode.reportLoopCount(this, self.getLength());
+          });
+    }
+  }
+
+  public abstract static class mapIndexed extends ExternalMethod1Node {
+    @Child private ApplyVmFunction2Node applyLambdaNode = ApplyVmFunction2NodeGen.create();
+
+    @Specialization
+    protected VmBytes eval(VmBytes self, VmFunction function) {
+      return self.transform(
+          bytes -> {
+            for (var i = 0; i < bytes.length; i++) {
+              bytes[i] =
+                  ((Long) applyLambdaNode.execute(function, (long) i, Byte.toUnsignedLong(bytes[i]))).byteValue();
+            }
+            LoopNode.reportLoopCount(this, self.getLength());
+          });
+    }
+  }
+
+  public abstract static class set extends ExternalMethod2Node {
+    @Specialization
+    protected VmBytes eval(VmBytes self, long index, long value) {
+      if (index < 0 || index >= self.getLength()) {
+        CompilerDirectives.transferToInterpreter();
+        throw exceptionBuilder()
+            .evalError("elementIndexOutOfRange", index, 0, self.getLength() - 1)
+            .withProgramValue("Value", self)
+            .build();
+      }
+
+      return self.transform(bytes -> bytes[(int) index] = (byte) value);
     }
   }
 }

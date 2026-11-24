@@ -20,6 +20,9 @@ import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import com.oracle.truffle.api.dsl.Cached;
 import com.oracle.truffle.api.dsl.Specialization;
 import com.oracle.truffle.api.frame.VirtualFrame;
+import com.oracle.truffle.api.nodes.LoopNode;
+import org.pkl.core.ast.lambda.ApplyVmFunction1Node;
+import org.pkl.core.runtime.VmFunction;
 import org.pkl.core.runtime.VmIntSeq;
 import org.pkl.core.runtime.VmList;
 import org.pkl.core.runtime.VmNull;
@@ -150,6 +153,23 @@ public final class BaseNodes {
       // invocations of this method are handled specially in AstBuilder
       CompilerDirectives.transferToInterpreter();
       throw exceptionBuilder().bug("Node `BaseNodes.Bytes` should never be executed.").build();
+    }
+  }
+  
+  public abstract static class reduce extends ExternalMethod2Node {
+    @Child private ApplyVmFunction1Node applyLambdaNode = ApplyVmFunction1Node.create();
+    
+    @Specialization
+    protected Object eval(VmTyped self, Object initial, VmFunction operator) {
+      var state = initial;
+      var i = 0;
+      for (;; i++) {
+        var result = (VmPair) applyLambdaNode.execute(operator, state);
+        state = result.getFirst();
+        if ((boolean) result.getSecond()) break;
+      }
+      LoopNode.reportLoopCount(this, i);
+      return state;
     }
   }
 }

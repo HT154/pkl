@@ -22,6 +22,7 @@ import java.util.Arrays;
 import java.util.Iterator;
 import java.util.NoSuchElementException;
 import java.util.PrimitiveIterator;
+import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 import org.pkl.core.DataSizeUnit;
 import org.pkl.core.ast.ByteConstantValueNode;
@@ -106,7 +107,7 @@ public final class VmBytes extends VmValue implements Iterable<Long> {
   }
 
   public long get(long index) {
-    return getBytes()[(int) index];
+    return Byte.toUnsignedLong(getBytes()[(int) index]);
   }
 
   public VmBytes concatenate(VmBytes right) {
@@ -204,5 +205,11 @@ public final class VmBytes extends VmValue implements Iterable<Long> {
         return result;
       }
     };
+  }
+
+  public VmBytes transform(Consumer<byte[]> transformer) {
+    var result = Arrays.copyOf(bytes, bytes.length);
+    transformer.accept(result);
+    return new VmBytes(result);
   }
 }
